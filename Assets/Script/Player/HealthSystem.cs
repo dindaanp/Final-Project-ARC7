@@ -66,5 +66,12 @@ namespace RobotArena
             CurrentHP = Mathf.Min(maxHP, CurrentHP + amount);
             OnHealthChanged?.Invoke(CurrentHP, maxHP);
         }
+
+        public void ResetHealth()
+        {
+            IsDead = false;
+            CurrentHP = maxHP;
+            OnHealthChanged?.Invoke(CurrentHP, maxHP);
+        }
     }
 }

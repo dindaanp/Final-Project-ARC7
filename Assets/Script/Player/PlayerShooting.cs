@@ -122,6 +122,7 @@ namespace RobotArena
                 Projectile prefab = w.projectileOverride != null ? w.projectileOverride : projectilePrefab;
                 Projectile p = Instantiate(prefab, firePoint.position, rotation);
                 p.Initialize(damage, health.Team, w.explosionRadius);
+                PerformanceTracker.RecordShot();
             }
 
             ShootEffect.MuzzleFlash(firePoint, ShootEffect.PlayerColor);
