@@ -52,6 +52,7 @@ namespace RobotArena
             }
             else if (target != null)
             {
+                if (ownerTeam == Team.Player && !target.IsDead) PerformanceTracker.RecordHit();
                 target.TakeDamage(damage);
             }
 
