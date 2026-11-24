@@ -51,7 +51,7 @@ GameObject:
   - component: {fileID: 7207358855177876251}
   - component: {fileID: 8473779419335557527}
   m_Layer: 9
-  m_Name: Enemy_Sniper
+  m_Name: Enemy_Lance
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -172,8 +172,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RobotArena.Enemy.RobotFSM
   utilityWeights: {fileID: 11400000, guid: 8b631cb4f7f31ff47b1570f141491b33, type: 2}
+  strafeWhenHard: 0
   stationarySniper: 1
   sniperZone: {fileID: 0}
+  sniperTrackingDuration: 4
   firePoint: {fileID: 4245675755562902025}
   projectilePrefab: {fileID: 236184540853005752, guid: 66480a89dbe92ed419372044bb3a4b15, type: 3}
   weaponCooldown: 2.5

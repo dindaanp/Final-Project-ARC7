@@ -29,9 +29,25 @@ namespace RobotArena.Enemy
         private float scanTimer;
         private HealthSystem myHealth;
 
+        // Nilai asli dari Inspector. DDA selalu menghitung dari nilai ini,
+        // jadi memanggil ApplyDifficulty berkali-kali tidak menumpuk.
+        private float baseDetectionRadius;
+        private float baseMemoryDuration;
+
         private void Awake()
         {
             myHealth = GetComponent<HealthSystem>();
+            baseDetectionRadius = detectionRadius;
+            baseMemoryDuration = memoryDuration;
+        }
+
+        // Dipanggil oleh RobotFSM.ApplyDifficulty (bagian DDA).
+        // radiusMultiplier  : pengali jarak deteksi (1 = nilai Inspector)
+        // memoryMultiplier  : pengali durasi memory (1 = nilai Inspector)
+        public void ApplyDifficulty(float radiusMultiplier, float memoryMultiplier)
+        {
+            detectionRadius = baseDetectionRadius * radiusMultiplier;
+            memoryDuration = baseMemoryDuration * memoryMultiplier;
         }
 
         private void Update()
@@ -45,19 +61,12 @@ namespace RobotArena.Enemy
         private void Scan()
         {
             CanSeePlayer = false;
-            // Collider[] hits = Physics.OverlapSphere(transform.position, detectionRadius, playerLayer);
-            // if (hits.Length == 0) { DistanceToPlayer = Mathf.Infinity; return; }
-            
+
             Collider[] hits = Physics.OverlapSphere(
                 transform.position,
                 detectionRadius,
                 playerLayer
             );
-
-            if (Time.frameCount % 120 < 12)
-            {
-                Debug.Log($"[SNIPER SCAN] Collider ditemukan: {hits.Length}", this);
-            }
 
             if (hits.Length == 0)
             {
@@ -66,7 +75,7 @@ namespace RobotArena.Enemy
             }
 
             HealthSystem hs = hits[0].GetComponentInParent<HealthSystem>();
-            
+
             if (hs == null || hs.IsDead || (myHealth != null && hs.Team == myHealth.Team))
             {
                 DistanceToPlayer = Mathf.Infinity;
@@ -80,27 +89,6 @@ namespace RobotArena.Enemy
             Vector3 targetPoint = target.position + Vector3.up * targetHeightOffset;
             Vector3 direction = targetPoint - origin;
             float distance = direction.magnitude;
-
-        
-            if (Time.frameCount % 120 < 12)
-            {
-                bool blocked = Physics.Raycast(
-                    origin,
-                    direction.normalized,
-                    out RaycastHit debugHit,
-                    distance,
-                    obstacleLayer | playerLayer
-                );
-
-                Debug.Log(
-                    blocked
-                    ? $"[SNIPER RAYCAST] Terkena: {debugHit.collider.name} | Layer: {LayerMask.LayerToName(debugHit.collider.gameObject.layer)}"
-                    : "[SNIPER RAYCAST] Tidak mengenai objek apa pun",
-                    this
-                );
-
-                Debug.DrawRay(origin, direction, Color.red, 2f);
-            }
 
             if (Physics.Raycast(origin, direction.normalized, out RaycastHit hit, distance, obstacleLayer | playerLayer))
             {

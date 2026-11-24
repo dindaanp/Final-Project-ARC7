@@ -49,22 +49,17 @@ namespace RobotArena.Enemy
                     findings.AppendLine("- Team NPC bukan Enemy. Ubah di komponen HealthSystem.");
             }
 
-            // ---- FSM / Medic ----
+            // ---- FSM ----
             RobotFSM fsm = GetComponent<RobotFSM>();
-            MedicAI medic = GetComponent<MedicAI>();
             if (fsm != null)
             {
-                report.AppendLine($"State RobotFSM: {fsm.CurrentState} | aksi terakhir: {fsm.LastChosenAction}");
+                report.AppendLine($"State RobotFSM: {fsm.CurrentState} | aksi terakhir: {fsm.LastChosenAction} | difficulty: {fsm.CurrentDifficulty:F2}");
                 if (!fsm.enabled)
                     findings.AppendLine("- Komponen RobotFSM mati (disabled). Biasanya karena 'Utility Weights' kosong; lihat Console.");
             }
-            else if (medic != null)
-            {
-                report.AppendLine($"State MedicAI: {medic.State}");
-            }
             else
             {
-                findings.AppendLine("- Tidak ada RobotFSM maupun MedicAI di NPC ini.");
+                findings.AppendLine("- Tidak ada RobotFSM di NPC ini.");
             }
 
             // ---- NavMeshAgent ----

@@ -13,7 +13,9 @@ namespace RobotArena
         private void Awake()
         {
             if (label == null) label = GetComponent<TMP_Text>();
-            if (target == null) target = FindFirstObjectByType<PlayerShooting>();
+            
+            // FIX: FindFirstObjectByType diganti menjadi FindAnyObjectByType (Unity 6.6)
+            if (target == null) target = FindAnyObjectByType<PlayerShooting>();
         }
 
         private void OnEnable()

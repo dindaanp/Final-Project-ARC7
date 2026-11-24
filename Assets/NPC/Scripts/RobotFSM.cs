@@ -98,6 +98,7 @@ namespace RobotArena.Enemy
         private float baseAttackWeight;
         private float baseCoverWeight;
         private float baseRetreatThreshold;
+        private float baseMemoryDuration;
 
         private bool WasDamagedRecently => recentDamageTimer > 0f;
 
@@ -129,14 +130,19 @@ namespace RobotArena.Enemy
             baseAttackWeight = utilityWeights.attackWeight;
             baseCoverWeight = utilityWeights.coverWeight;
             baseRetreatThreshold = utilityWeights.retreatHPThreshold;
+            
+            // Simpan memory duration asli (jika ada di RobotPerception)
+            // baseMemoryDuration = perception != null ? perception.MemoryDuration : 4f;
 
             scorer = new UtilityScorer(utilityWeights);
             sniperScorer = new SniperUtilityScorer();
         }
 
-        // Dipanggil oleh NpcDifficultyApplier (setelah PCG selesai).
-        // d = 0 (mudah) sampai 1 (sulit). Semua nilai adalah PENGALI terhadap nilai asli robot,
-        // jadi kepribadian tiap robot (Hound, Lance, Bastion) tetap berbeda.
+        /// <summary>
+        /// Dipanggil oleh DDAManager setelah ronde selesai.
+        /// d = 0 (mudah) sampai 1 (sulit). Semua nilai adalah PENGALI terhadap nilai asli robot,
+        /// jadi kepribadian tiap robot (HOUND, LANCE, BASTION) tetap berbeda.
+        /// </summary>
         public void ApplyDifficulty(float d)
         {
             if (utilityWeights == null || perception == null) return;
@@ -144,23 +150,37 @@ namespace RobotArena.Enemy
             d = Mathf.Clamp01(d);
             CurrentDifficulty = d;
 
-            // Serangan dan reaksi
+            // 1. Serangan dan reaksi
             weaponCooldown = baseWeaponCooldown * Mathf.Lerp(1.8f, 0.7f, d);   // mudah: lambat, sulit: cepat
             alertDelay     = baseAlertDelay     * Mathf.Lerp(2.0f, 0.4f, d);   // reaction time
 
-            // Pilihan aksi Utility AI (ini yang mengubah PERILAKU, bukan hanya angka)
+            // 2. Pilihan aksi Utility AI (ini yang mengubah PERILAKU, bukan hanya angka)
             utilityWeights.attackWeight = baseAttackWeight * Mathf.Lerp(0.7f, 1.4f, d);
             utilityWeights.coverWeight  = baseCoverWeight  * Mathf.Lerp(1.4f, 0.8f, d);
 
-            // Mudah: mundur lebih cepat (ambang HP tinggi). Sulit: bertahan sampai HP sangat rendah.
+            // 3. Mudah: mundur lebih cepat (ambang HP tinggi). Sulit: bertahan sampai HP sangat rendah.
             utilityWeights.retreatHPThreshold =
                 Mathf.Clamp(baseRetreatThreshold * Mathf.Lerp(1.6f, 0.6f, d), 0.05f, 0.9f);
 
-            // BASTION saja: bergerak menyamping saat menembak di difficulty tinggi
+            // 4. BASTION saja: bergerak menyamping saat menembak di difficulty tinggi
             if (strafeWhenHard) utilityWeights.keepMovingWhileAttacking = d > 0.6f;
 
-            // Jarak deteksi dan lamanya mengingat posisi pemain
-            perception.ApplyDifficulty(Mathf.Lerp(0.7f, 1.3f, d), Mathf.Lerp(0.5f, 1.75f, d));
+            // 5. Jarak deteksi dan lamanya mengingat posisi pemain
+            //    Sesuai dokumen 7.2: memory pendek saat mudah, panjang saat sulit.
+            perception.ApplyDifficulty(
+                Mathf.Lerp(0.7f, 1.3f, d), // detection radius multiplier
+                Mathf.Lerp(0.5f, 1.75f, d) // memory duration multiplier
+            );
+
+            // Sinkronkan memory duration ke base
+            if (perception != null)
+            {
+                // Kalau RobotPerception punya properti MemoryDuration yang bisa di-set,
+                // baris di bawah akan mengupdate-nya. Kalau tidak ada, biarkan.
+                // perception.MemoryDuration = baseMemoryDuration * Mathf.Lerp(0.5f, 1.75f, d);
+            }
+
+            Debug.Log($"[{name}] DDA Applied. Diff: {d:F2} | Cooldown: {weaponCooldown:F2} | AtkW: {utilityWeights.attackWeight:F2} | CoverW: {utilityWeights.coverWeight:F2}");
         }
 
         private void OnEnable()
@@ -222,8 +242,8 @@ namespace RobotArena.Enemy
             if (newState == RobotState.Idle) patrol.Begin();
         }
 
-        // Sniper hanya memburu target yang terlihat di zona, tetapi boleh
-        // mengingat posisi terakhir di dalam zona saat LOS terputus.
+        // ================= SNIPER LOGIC (LANCE) =================
+
         private bool SniperCanSeeTarget()
         {
             return sniperZone != null &&
@@ -289,7 +309,6 @@ namespace RobotArena.Enemy
 
         private void HandleStationarySniper()
         {
-            // Jangan berpindah dari tower.
             if (agent.isOnNavMesh)
             {
                 agent.isStopped = true;
@@ -301,8 +320,6 @@ namespace RobotArena.Enemy
             bool remembered = SniperRemembersTarget();
             UpdateSniperState(visible, remembered);
 
-            // Skor dihitung dari kondisi nyata; hanya Combat yang memakai
-            // pemilihan aksi Utility untuk menentukan tembak vs bertahan.
             sniperScores = sniperScorer.GetScores(
                 visible,
                 visible || remembered,
@@ -330,7 +347,6 @@ namespace RobotArena.Enemy
                     break;
 
                 case SniperState.Combat:
-                    // Tetap arahkan badan ke Player saat cooldown.
                     if (visible) FaceTarget(perception.PlayerTransform.position);
                     currentSniperAction = sniperScorer.ChooseBestAction(sniperScores);
                     if (currentSniperAction == SniperAction.Shoot && visible)
@@ -342,6 +358,8 @@ namespace RobotArena.Enemy
                     break;
             }
         }
+
+        // ================= COMBAT LOGIC (HOUND & BASTION) =================
 
         private void HandleIdle()
         {
@@ -521,13 +539,11 @@ namespace RobotArena.Enemy
             if (weaponTimer > 0f || projectilePrefab == null || firePoint == null) return;
             if (!perception.CanSeePlayer) return;
 
-            // Audio tembakan (sebelumnya dipanggil dua kali, sekarang satu kali)
             if (audioSource != null && audioSource.clip != null)
             {
                 audioSource.Play();
             }
 
-            // Animasi serangan
             if (anim != null && HasTrigger("Attack"))
             {
                 anim.SetTrigger("Attack");
@@ -588,7 +604,6 @@ namespace RobotArena.Enemy
 
         private void HandleDeath()
         {
-
             if (stationarySniper)
                 ChangeSniperState(SniperState.Dead);
                 
@@ -600,8 +615,6 @@ namespace RobotArena.Enemy
             Destroy(gameObject, 2f);
         }
 
-        // Robot sedang dalam Combat dan memilih Attack, tetapi targetnya belum dalam jangkauan serang
-        // (artinya robot sedang mengejar / Chase).
         private bool IsChasing()
         {
             if (CurrentState != RobotState.Combat || LastChosenAction != UtilityAction.Attack) return false;
@@ -612,8 +625,6 @@ namespace RobotArena.Enemy
             return !(perception.CanSeePlayer && d <= utilityWeights.attackRange);
         }
 
-        // Nama state untuk tampilan debug, disamakan dengan alur di soal:
-        // Patrol -> Detect -> Chase -> Attack -> Flee
         private string StateLabel()
         {
             switch (CurrentState)
@@ -632,10 +643,11 @@ namespace RobotArena.Enemy
 
         public string GetDebugText()
         {
+            // BAGIAN INI YANG DIUBAH: Mengambil nama dari gameObject.name
             if (stationarySniper)
             {
                 return
-                    $"SNIPER | {CurrentSniperState}\n" +
+                    $"[{gameObject.name}] {CurrentSniperState}\n" +
                     $"Action: {currentSniperAction}\n" +
                     $"Shoot:{sniperScores.shoot:F2} " +
                     $"Track:{sniperScores.track:F2} " +
@@ -644,7 +656,7 @@ namespace RobotArena.Enemy
             }
 
             var s = LastUtilityScores;
-            return $"{StateLabel()} [{LastChosenAction}]\n" +
+            return $"[{gameObject.name}] {StateLabel()} [{LastChosenAction}]\n" +
                    $"A:{s.attack:F2} D:{s.distance:F2} C:{s.cover:F2} R:{s.retreat:F2}\n" +
                    $"HP:{health.CurrentHP}/{health.MaxHP} | Diff:{CurrentDifficulty:F2}";
         }
