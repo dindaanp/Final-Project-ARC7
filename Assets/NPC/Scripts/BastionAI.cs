@@ -2,12 +2,12 @@ using UnityEngine;
 using UnityEngine.AI;
 using RobotArena;
 using RobotArena.Environment;
-using RobotArena.DebugTools; // PENTING: Agar IDebugInfo terbaca
+using RobotArena.DebugTools;
 
 namespace RobotArena.Enemy
 {
     [RequireComponent(typeof(NavMeshAgent), typeof(RobotPerception), typeof(HealthSystem))]
-    public class BastionAI : MonoBehaviour, IDebugInfo // Tambah IDebugInfo
+    public class BastionAI : MonoBehaviour, IDebugInfo
     {
         [Header("Referensi")]
         public Transform firePoint;
@@ -20,14 +20,14 @@ namespace RobotArena.Enemy
         public float attackWeight = 0.7f;
 
         [Header("Parameter Tetap (Base)")]
-        public float baseAttackCooldown = 1.5f;
+        public float baseAttackCooldown = 0.8f; // DIPERCEPAT
         public float damage = 10f;
         public float retreatHPThreshold = 0.3f;
         public float safeDistance = 9f;
         public float memoryDuration = 4f;
         public float decisionInterval = 0.4f;
 
-        private enum State { Idle, Alert, Combat, Retreat }
+        private enum State { Idle, Alert, Combat, Retreat, Dead }
         private State currentState = State.Idle;
 
         private NavMeshAgent agent;
@@ -47,7 +47,6 @@ namespace RobotArena.Enemy
             agent = GetComponent<NavMeshAgent>();
             perception = GetComponent<RobotPerception>();
             health = GetComponent<HealthSystem>();
-            
             coverManager = FindAnyObjectByType<CoverPointManager>();
         }
 
@@ -59,6 +58,18 @@ namespace RobotArena.Enemy
                 ApplyDDA(0.5f);
         }
 
+        private void OnEnable()
+        {
+            if (health == null) return;
+            health.OnDeath += HandleDeath;
+        }
+
+        private void OnDisable()
+        {
+            if (health == null) return;
+            health.OnDeath -= HandleDeath;
+        }
+
         public void ApplyDDA(float newDifficulty)
         {
             difficulty = newDifficulty;
@@ -67,14 +78,12 @@ namespace RobotArena.Enemy
             coverWeight = Mathf.Lerp(1.4f, 0.8f, difficulty);
 
             if (perception != null)
-            {
                 perception.ApplyDifficulty(Mathf.Lerp(0.7f, 1.3f, difficulty), 1f);
-            }
         }
 
         private void Update()
         {
-            if (health.IsDead) return;
+            if (currentState == State.Dead) return;
 
             if (perception.CanSeePlayer)
             {
@@ -103,7 +112,7 @@ namespace RobotArena.Enemy
                     break;
             }
 
-            if (currentState != State.Retreat && health.HPPercent <= retreatHPThreshold)
+            if (currentState != State.Retreat && currentState != State.Dead && health.HPPercent <= retreatHPThreshold)
             {
                 ChangeState(State.Retreat);
             }
@@ -111,7 +120,9 @@ namespace RobotArena.Enemy
 
         private void ChangeState(State newState)
         {
+            if (currentState == newState) return;
             currentState = newState;
+            
             if (newState == State.Alert) nextDecisionTime = Time.time + 0.5f;
             if (newState == State.Combat) nextDecisionTime = Time.time;
             if (newState == State.Retreat) FindCover();
@@ -162,9 +173,7 @@ namespace RobotArena.Enemy
             
             var projScript = proj.GetComponent<Projectile>();
             if (projScript != null)
-            {
                 projScript.Initialize(Mathf.RoundToInt(damage), health.Team);
-            }
         }
 
         private void FindCover()
@@ -205,12 +214,21 @@ namespace RobotArena.Enemy
             Vector3 dir = (target - transform.position).normalized;
             dir.y = 0;
             if (dir != Vector3.zero)
-                transform.rotation = Quaternion.Slerp(transform.rotation, UnityEngine.Quaternion.LookRotation(dir), Time.deltaTime * 10f);
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
         }
 
         // ==========================================
-        // FUNGSI UNTUK MENAMPILKAN TEKS DEBUG (F1)
+        // FUNGSI KEMATIAN (BARU)
         // ==========================================
+        private void HandleDeath()
+        {
+            ChangeState(State.Dead);
+            agent.isStopped = true;
+            foreach (Collider c in GetComponentsInChildren<Collider>()) c.enabled = false;
+            enabled = false;
+            Destroy(gameObject, 2f);
+        }
+
         public string GetDebugText()
         {
             string stateStr = currentState.ToString();

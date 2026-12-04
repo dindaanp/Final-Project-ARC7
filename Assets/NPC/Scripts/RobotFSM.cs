@@ -24,15 +24,13 @@ namespace RobotArena.Enemy
      
         [Header("Sniper Settings")]
         [SerializeField] private bool stationarySniper = false;
-        [SerializeField] private SniperZone sniperZone;
+        [SerializeField] private SniperZone sniperZone; // Boleh dibiarkan kosong
 
         [Header("Sniper FSM & Utility AI")]
         [SerializeField] private float sniperTrackingDuration = 4f;
 
-        // Sistem pengambilan keputusan khusus Sniper
         private SniperUtilityScorer sniperScorer;
 
-        // Menyimpan hasil keputusan Utility AI untuk debugging
         private SniperAction currentSniperAction = SniperAction.DefensiveHold;
         private SniperUtilityScorer.Scores sniperScores;
 
@@ -40,6 +38,11 @@ namespace RobotArena.Enemy
             = SniperState.Idle;
 
         private float sniperStateTimer;
+
+        // --- VARIABEL UNTUK STRAFE SNIPER ---
+        private Vector3 sniperStartPos;
+        private float strafeTime = 0f;
+        private bool isStrafingRight = true;
 
         private void ChangeSniperState(SniperState newState)
         {
@@ -66,7 +69,6 @@ namespace RobotArena.Enemy
         public UtilityAction LastChosenAction { get; private set; }
         public (float attack, float distance, float cover, float retreat) LastUtilityScores { get; private set; }
 
-        // Difficulty yang sedang dipakai robot ini (0 = mudah, 1 = sulit).
         public float CurrentDifficulty { get; private set; } = 0.5f;
 
         private NavMeshAgent agent;
@@ -77,9 +79,7 @@ namespace RobotArena.Enemy
         private AudioSource audioSource;
 
         [Header("Serangan Jarak Dekat (Attacker)")]
-        [Tooltip("Jeda dari mulai animasi sampai pukulan mengenai (detik). Sesuaikan dengan animasimu.")]
         [SerializeField] private float meleeHitDelay = 0.35f;
-        [Tooltip("Nama parameter Trigger di Animator. Satu dipilih acak tiap serangan. Isi 'Attack', atau 'Punch' dan 'Kick' kalau kamu membuatnya terpisah.")]
         [SerializeField] private string[] attackTriggers = new string[] { "Attack" };
         private bool attacking;
 
@@ -91,14 +91,11 @@ namespace RobotArena.Enemy
         private NpcPatrol patrol;
         private int strafeSign;
 
-        // Nilai asli dari Inspector / aset weights. DDA selalu menghitung dari nilai ini,
-        // jadi ApplyDifficulty boleh dipanggil berkali-kali tanpa menumpuk.
         private float baseWeaponCooldown;
         private float baseAlertDelay;
         private float baseAttackWeight;
         private float baseCoverWeight;
         private float baseRetreatThreshold;
-        private float baseMemoryDuration;
 
         private bool WasDamagedRecently => recentDamageTimer > 0f;
 
@@ -121,8 +118,6 @@ namespace RobotArena.Enemy
                 return;
             }
 
-            // PENTING: salin aset weights supaya perubahan DDA hanya berlaku untuk robot ini
-            // dan tidak mengubah aset aslinya (aset dipakai bersama oleh robot lain).
             utilityWeights = Instantiate(utilityWeights);
 
             baseWeaponCooldown = weaponCooldown;
@@ -130,19 +125,17 @@ namespace RobotArena.Enemy
             baseAttackWeight = utilityWeights.attackWeight;
             baseCoverWeight = utilityWeights.coverWeight;
             baseRetreatThreshold = utilityWeights.retreatHPThreshold;
-            
-            // Simpan memory duration asli (jika ada di RobotPerception)
-            // baseMemoryDuration = perception != null ? perception.MemoryDuration : 4f;
 
             scorer = new UtilityScorer(utilityWeights);
             sniperScorer = new SniperUtilityScorer();
         }
 
-        /// <summary>
-        /// Dipanggil oleh DDAManager setelah ronde selesai.
-        /// d = 0 (mudah) sampai 1 (sulit). Semua nilai adalah PENGALI terhadap nilai asli robot,
-        /// jadi kepribadian tiap robot (HOUND, LANCE, BASTION) tetap berbeda.
-        /// </summary>
+        private void Start()
+        {
+            // Simpan posisi awal untuk Sniper
+            sniperStartPos = transform.position;
+        }
+
         public void ApplyDifficulty(float d)
         {
             if (utilityWeights == null || perception == null) return;
@@ -150,37 +143,21 @@ namespace RobotArena.Enemy
             d = Mathf.Clamp01(d);
             CurrentDifficulty = d;
 
-            // 1. Serangan dan reaksi
-            weaponCooldown = baseWeaponCooldown * Mathf.Lerp(1.8f, 0.7f, d);   // mudah: lambat, sulit: cepat
-            alertDelay     = baseAlertDelay     * Mathf.Lerp(2.0f, 0.4f, d);   // reaction time
+            weaponCooldown = baseWeaponCooldown * Mathf.Lerp(1.8f, 0.7f, d);
+            alertDelay     = baseAlertDelay     * Mathf.Lerp(2.0f, 0.4f, d);
 
-            // 2. Pilihan aksi Utility AI (ini yang mengubah PERILAKU, bukan hanya angka)
             utilityWeights.attackWeight = baseAttackWeight * Mathf.Lerp(0.7f, 1.4f, d);
             utilityWeights.coverWeight  = baseCoverWeight  * Mathf.Lerp(1.4f, 0.8f, d);
 
-            // 3. Mudah: mundur lebih cepat (ambang HP tinggi). Sulit: bertahan sampai HP sangat rendah.
             utilityWeights.retreatHPThreshold =
                 Mathf.Clamp(baseRetreatThreshold * Mathf.Lerp(1.6f, 0.6f, d), 0.05f, 0.9f);
 
-            // 4. BASTION saja: bergerak menyamping saat menembak di difficulty tinggi
             if (strafeWhenHard) utilityWeights.keepMovingWhileAttacking = d > 0.6f;
 
-            // 5. Jarak deteksi dan lamanya mengingat posisi pemain
-            //    Sesuai dokumen 7.2: memory pendek saat mudah, panjang saat sulit.
             perception.ApplyDifficulty(
-                Mathf.Lerp(0.7f, 1.3f, d), // detection radius multiplier
-                Mathf.Lerp(0.5f, 1.75f, d) // memory duration multiplier
+                Mathf.Lerp(0.7f, 1.3f, d),
+                Mathf.Lerp(0.5f, 1.75f, d)
             );
-
-            // Sinkronkan memory duration ke base
-            if (perception != null)
-            {
-                // Kalau RobotPerception punya properti MemoryDuration yang bisa di-set,
-                // baris di bawah akan mengupdate-nya. Kalau tidak ada, biarkan.
-                // perception.MemoryDuration = baseMemoryDuration * Mathf.Lerp(0.5f, 1.75f, d);
-            }
-
-            Debug.Log($"[{name}] DDA Applied. Diff: {d:F2} | Cooldown: {weaponCooldown:F2} | AtkW: {utilityWeights.attackWeight:F2} | CoverW: {utilityWeights.coverWeight:F2}");
         }
 
         private void OnEnable()
@@ -208,11 +185,8 @@ namespace RobotArena.Enemy
 
             if (anim != null && agent != null)
             {
-                float currentSpeed =
-                    agent.velocity.magnitude > 0.1f ? 1f : 0f;
-
-                if (HasFloatParameter("Speed"))
-                    anim.SetFloat("Speed", currentSpeed);
+                float currentSpeed = agent.velocity.magnitude > 0.1f ? 1f : 0f;
+                if (HasFloatParameter("Speed")) anim.SetFloat("Speed", currentSpeed);
             }    
 
             agent.updateRotation = !(CurrentState == RobotState.Combat && perception.CanSeePlayer);
@@ -246,31 +220,17 @@ namespace RobotArena.Enemy
 
         private bool SniperCanSeeTarget()
         {
-            return sniperZone != null &&
-                   sniperZone.isActiveAndEnabled &&
-                   perception.CanSeePlayer &&
+            // FIX: Tidak pakai sniperZone, cukup lihat pemain dan jarak <= 22 meter
+            return perception.CanSeePlayer && 
                    perception.PlayerTransform != null &&
-                   sniperZone.IsPlayerInside(perception.PlayerTransform);
-        }
-
-        private bool IsRememberedPositionInsideSniperZone(Vector3 worldPoint)
-        {
-            BoxCollider box = sniperZone.GetComponent<BoxCollider>();
-            if (box == null || !box.enabled) return false;
-            Vector3 local = box.transform.InverseTransformPoint(worldPoint) - box.center;
-            Vector3 half = box.size * 0.5f;
-            return Mathf.Abs(local.x) <= half.x &&
-                   Mathf.Abs(local.y) <= half.y &&
-                   Mathf.Abs(local.z) <= half.z;
+                   Vector3.Distance(transform.position, perception.PlayerTransform.position) <= 22f;
         }
 
         private bool SniperRemembersTarget()
         {
-            return sniperZone != null &&
-                   sniperZone.isActiveAndEnabled &&
-                   perception.HasMemoryOfPlayer &&
-                   perception.TimeSinceLastSeen <= sniperTrackingDuration &&
-                   IsRememberedPositionInsideSniperZone(perception.LastKnownPlayerPosition);
+            // FIX: Tidak pakai sniperZone, cukup ingat posisi terakhir
+            return perception.HasMemoryOfPlayer && 
+                   perception.TimeSinceLastSeen <= sniperTrackingDuration;
         }
 
         private void UpdateSniperState(bool visible, bool remembered)
@@ -315,6 +275,23 @@ namespace RobotArena.Enemy
                 if (agent.hasPath) agent.ResetPath();
             }
             agent.updateRotation = false;
+
+            // --- FITUR: LANCE BERGERAK KANAN-KIRI ---
+            if (CurrentSniperState == SniperState.Idle || CurrentSniperState == SniperState.Alert || CurrentSniperState == SniperState.Tracking)
+            {
+                strafeTime += Time.deltaTime;
+                if (strafeTime > 2.0f) 
+                {
+                    isStrafingRight = !isStrafingRight;
+                    strafeTime = 0f;
+                }
+
+                float offset = isStrafingRight ? 2f : -2f;
+                Vector3 targetPos = sniperStartPos + (transform.right * offset);
+                
+                transform.position = Vector3.MoveTowards(transform.position, targetPos, Time.deltaTime * 1.5f);
+            }
+            // ---------------------------------------------
 
             bool visible = SniperCanSeeTarget();
             bool remembered = SniperRemembersTarget();
@@ -539,15 +516,9 @@ namespace RobotArena.Enemy
             if (weaponTimer > 0f || projectilePrefab == null || firePoint == null) return;
             if (!perception.CanSeePlayer) return;
 
-            if (audioSource != null && audioSource.clip != null)
-            {
-                audioSource.Play();
-            }
+            if (audioSource != null && audioSource.clip != null) audioSource.Play();
 
-            if (anim != null && HasTrigger("Attack"))
-            {
-                anim.SetTrigger("Attack");
-            }
+            if (anim != null && HasTrigger("Attack")) anim.SetTrigger("Attack");
 
             Vector3 direction = (perception.PlayerAimPosition - firePoint.position).normalized;
             GameObject bullet = Instantiate(projectilePrefab, firePoint.position, Quaternion.LookRotation(direction));
@@ -604,8 +575,7 @@ namespace RobotArena.Enemy
 
         private void HandleDeath()
         {
-            if (stationarySniper)
-                ChangeSniperState(SniperState.Dead);
+            if (stationarySniper) ChangeSniperState(SniperState.Dead);
                 
             ChangeState(RobotState.Dead);
             ReleaseCover();
@@ -643,7 +613,6 @@ namespace RobotArena.Enemy
 
         public string GetDebugText()
         {
-            // BAGIAN INI YANG DIUBAH: Mengambil nama dari gameObject.name
             if (stationarySniper)
             {
                 return
