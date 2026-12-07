@@ -715,8 +715,14 @@ MonoBehaviour:
   player: {fileID: 7139134}
   autoFindEnemies: 1
   enemies: []
+  totalRounds: 3
   winPanel: {fileID: 0}
   losePanel: {fileID: 0}
+  currentRound: 1
+  aliveEnemies: 0
+  roundDifficulty: 0
+  nextDifficulty: 0
+  performanceScore: 0
 --- !u!4 &50489301
 Transform:
   m_ObjectHideFlags: 0
@@ -2184,10 +2190,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RobotArena.WinLoseScreen
   winTitle: SIMULATION PASSED
-  winSubtitle: ARC-7 dinyatakan LULUS dan siap diterjunkan.
+  winSubtitle: ARC-7 cleared for deployment.
   loseTitle: SYSTEM FAILURE
-  loseSubtitle: ARC-7 gagal menyelesaikan simulasi.
-  retryLabel: COBA LAGI
+  loseSubtitle: Combat parameters require recalibration.
+  retryLabel: REBOOT & RETRY
 --- !u!4 &329017640
 Transform:
   m_ObjectHideFlags: 0
@@ -6984,7 +6990,7 @@ AudioSource:
   m_Volume: 1
   m_Pitch: 1
   Loop: 1
-  Mute: 0
+  Mute: 1
   Spatialize: 0
   SpatializePostEffects: 0
   Priority: 128
@@ -7217,6 +7223,11 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1587469647}
   m_CullTransparentMesh: 1
+--- !u!1 &1599918644 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7399783799973844114, guid: a68a7471a32e14049ab5e0995f2cd998, type: 3}
+  m_PrefabInstance: {fileID: 188886226}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1599938941
 GameObject:
   m_ObjectHideFlags: 0
@@ -7734,7 +7745,7 @@ AudioSource:
   m_Volume: 1
   m_Pitch: 1
   Loop: 0
-  Mute: 0
+  Mute: 1
   Spatialize: 0
   SpatializePostEffects: 0
   Priority: 128
@@ -7942,6 +7953,11 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1798067024}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1818362358 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7399783799973844114, guid: ab0db1cf40c18b643a0f168a41de73a3, type: 3}
+  m_PrefabInstance: {fileID: 1642997399}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1841650095
 GameObject:
   m_ObjectHideFlags: 0
@@ -7988,6 +8004,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RobotArena.ArenaGenerator
   coverModulesParent: {fileID: 445037582}
   playerSpawnPoint: {fileID: 2073484342}
+  npcRoot: {fileID: 1216355577}
+  houndEnemies:
+  - {fileID: 1818362358}
+  - {fileID: 1599918644}
+  powerUpSpawnerRoot: {fileID: 1282499582}
+  respawnDelayEasy: 10
+  respawnDelayHard: 30
   maxAttempts: 20
   fallbackCovers:
   - {fileID: 1196259667}
@@ -9219,6 +9242,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: PerformanceTracker
       objectReference: {fileID: 0}
+    - target: {fileID: 8578829693865337747, guid: 921cd607662d84fe7aeb4b1b7c160c3b, type: 3}
+      propertyPath: player
+      value: 
+      objectReference: {fileID: 7139134}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

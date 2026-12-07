@@ -67,5 +67,5 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "ETS-Robot.slnx"
+    "dotnet.defaultSolution": "Final-Project-ARC7.slnx"
 }

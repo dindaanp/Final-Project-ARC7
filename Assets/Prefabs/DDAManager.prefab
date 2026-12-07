@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7388919834793696658}
-  - component: {fileID: 2942233258953831195}
+  - component: {fileID: 1895656805657054250}
   m_Layer: 0
   m_Name: DDAManager
   m_TagString: Untagged
@@ -32,7 +32,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2942233258953831195
+--- !u!114 &1895656805657054250
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -41,35 +41,8 @@ MonoBehaviour:
   m_GameObject: {fileID: 2783378774491190595}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7506473fc190c483e99ad38af8a61098, type: 3}
+  m_Script: {fileID: 11500000, guid: e625c4620da779e41b9a9f20e2bbf01b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RobotArena.DDAManager
-  hpWeight: 0.3
-  damageWeight: 0.2
-  timeWeight: 0.2
-  accuracyWeight: 0.15
-  failureWeight: 0.15
-  bestTimeSeconds: 30
-  timeSpanSeconds: 90
-  maxFailuresCounted: 3
-  startDifficulty: 0.5
-  changeRate: 0.6
-  lostRoundScoreCap: 0.3
-  tuning:
-    coverEasy: 10
-    coverHard: 5
-    robotsEasy: 2
-    robotsHard: 4
-    powerUpFractionEasy: 1
-    powerUpFractionHard: 0.5
-    detectionEasy: 10
-    detectionHard: 18
-    cooldownMultiplierEasy: 1.8
-    cooldownMultiplierHard: 0.7
-    attackWeightEasy: 0.7
-    attackWeightHard: 1.4
-    coverWeightEasy: 1.4
-    coverWeightHard: 0.8
-    easyBelow: 0.35
-    hardAbove: 0.65
-  persistAcrossScenes: 0
+  currentDifficulty: 0.5
+  currentLevel: Normal
