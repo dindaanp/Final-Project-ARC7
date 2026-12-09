@@ -7,7 +7,10 @@ namespace RobotArena.DebugTools
     public class AIDebugManager : MonoBehaviour
     {
         public static AIDebugManager Instance { get; private set; }
-        public bool DebugEnabled { get; private set; }
+
+        // static supaya status ON/OFF tidak hilang saat ronde baru (scene reload)
+        private static bool s_debugEnabled;
+        public bool DebugEnabled => s_debugEnabled;
 
         private void Awake()
         {
@@ -23,7 +26,7 @@ namespace RobotArena.DebugTools
         {
             if (TogglePressed())
             {
-                DebugEnabled = !DebugEnabled;
+                s_debugEnabled = !s_debugEnabled;
             }
         }
 
