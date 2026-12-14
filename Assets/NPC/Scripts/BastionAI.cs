@@ -20,12 +20,17 @@ namespace RobotArena.Enemy
         public float attackWeight = 0.7f;
 
         [Header("Parameter Tetap (Base)")]
-        public float baseAttackCooldown = 0.8f; // DIPERCEPAT
+        public float baseAttackCooldown = 0.5f;
         public float damage = 10f;
         public float retreatHPThreshold = 0.3f;
-        public float safeDistance = 9f;
+        public float safeDistance = 4f;
         public float memoryDuration = 4f;
-        public float decisionInterval = 0.4f;
+        public float decisionInterval = 0.25f;
+
+        [Header("Burst Fire Settings")]
+        public int burstCount = 3;
+        public float burstInterval = 0.12f;
+        public float burstRecovery = 1.2f;
 
         private enum State { Idle, Alert, Combat, Retreat, Dead }
         private State currentState = State.Idle;
@@ -42,12 +47,19 @@ namespace RobotArena.Enemy
         private float nextAttackTime = 0f;
         private bool hasCoverTarget = false;
 
+        // Burst fire
+        private int burstLeft = 0;
+        private float nextBurstShotTime = 0f;
+        private float baseMaxHP;
+
         private void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
             perception = GetComponent<RobotPerception>();
             health = GetComponent<HealthSystem>();
             coverManager = FindAnyObjectByType<CoverPointManager>();
+
+            baseMaxHP = health.MaxHP;
         }
 
         private void Start()
@@ -79,6 +91,13 @@ namespace RobotArena.Enemy
 
             if (perception != null)
                 perception.ApplyDifficulty(Mathf.Lerp(0.7f, 1.3f, difficulty), 1f);
+
+            // HP SCALING: 0.8x (Easy) sampai 1.5x (Hard)
+            float hpMultiplier = Mathf.Lerp(1.0f, 2.5f, difficulty);
+            health.SetMaxHP(Mathf.RoundToInt(baseMaxHP * hpMultiplier));
+
+            // BURST COUNT: 2 peluru saat mudah, 5 peluru saat sulit
+            burstCount = Mathf.RoundToInt(Mathf.Lerp(2f, 5f, difficulty));
         }
 
         private void Update()
@@ -116,13 +135,15 @@ namespace RobotArena.Enemy
             {
                 ChangeState(State.Retreat);
             }
+
+            HandleBurstFire();
         }
 
         private void ChangeState(State newState)
         {
             if (currentState == newState) return;
             currentState = newState;
-            
+
             if (newState == State.Alert) nextDecisionTime = Time.time + 0.5f;
             if (newState == State.Combat) nextDecisionTime = Time.time;
             if (newState == State.Retreat) FindCover();
@@ -137,10 +158,9 @@ namespace RobotArena.Enemy
                 nextDecisionTime = Time.time + decisionInterval;
 
                 float distToPlayer = Vector3.Distance(transform.position, playerTarget.position);
-                float attackScore = attackWeight * (1f - Mathf.Clamp01(distToPlayer / 18f));
-                float coverScore = coverWeight * (distToPlayer < safeDistance ? 0.5f : 1f);
+                bool shouldTakeCover = health.HPPercent <= retreatHPThreshold * 1.2f && coverManager != null;
 
-                if (coverScore > attackScore && coverManager != null)
+                if (shouldTakeCover)
                 {
                     FindAndMoveToCover();
                 }
@@ -153,27 +173,39 @@ namespace RobotArena.Enemy
                     else
                     {
                         agent.SetDestination(transform.position);
-                        FaceTarget(playerTarget.position);
-                        TryShoot();
                     }
+                    FaceTarget(playerTarget.position);
+                    StartBurstIfReady();
                 }
             }
         }
 
-        private void TryShoot()
+        private void StartBurstIfReady()
         {
             if (Time.time < nextAttackTime) return;
             if (projectilePrefab == null || firePoint == null) return;
+            if (burstLeft > 0) return;
 
-            float actualCooldown = baseAttackCooldown * attackCooldownMultiplier;
-            nextAttackTime = Time.time + actualCooldown;
+            burstLeft = burstCount;
+            nextBurstShotTime = Time.time;
+            nextAttackTime = Time.time + burstRecovery * attackCooldownMultiplier;
+        }
+
+        private void HandleBurstFire()
+        {
+            if (burstLeft <= 0) return;
+            if (Time.time < nextBurstShotTime) return;
+            if (projectilePrefab == null || firePoint == null) return;
+            if (currentState == State.Dead) return;
 
             Vector3 dir = (playerTarget.position - firePoint.position).normalized;
             GameObject proj = Instantiate(projectilePrefab, firePoint.position, Quaternion.LookRotation(dir));
-            
             var projScript = proj.GetComponent<Projectile>();
             if (projScript != null)
                 projScript.Initialize(Mathf.RoundToInt(damage), health.Team);
+
+            burstLeft--;
+            nextBurstShotTime = Time.time + burstInterval;
         }
 
         private void FindCover()
@@ -217,9 +249,6 @@ namespace RobotArena.Enemy
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
         }
 
-        // ==========================================
-        // FUNGSI KEMATIAN (BARU)
-        // ==========================================
         private void HandleDeath()
         {
             ChangeState(State.Dead);

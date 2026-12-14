@@ -1790,6 +1790,10 @@ PrefabInstance:
       propertyPath: m_Center.z
       value: 0.45084012
       objectReference: {fileID: 0}
+    - target: {fileID: 6535488891304672207, guid: a68a7471a32e14049ab5e0995f2cd998, type: 3}
+      propertyPath: damage
+      value: 15
+      objectReference: {fileID: 0}
     - target: {fileID: 6978005917475492152, guid: a68a7471a32e14049ab5e0995f2cd998, type: 3}
       propertyPath: m_LocalPosition.x
       value: -5
@@ -5091,6 +5095,10 @@ PrefabInstance:
       value: 2.4
       objectReference: {fileID: 0}
     - target: {fileID: 1427789693932449380, guid: 4ff5ffba06cf7d34cb8b4569f7341f55, type: 3}
+      propertyPath: damage
+      value: 18
+      objectReference: {fileID: 0}
+    - target: {fileID: 1427789693932449380, guid: 4ff5ffba06cf7d34cb8b4569f7341f55, type: 3}
       propertyPath: projectilePrefab
       value: 
       objectReference: {fileID: 236184540853005752, guid: 27a8f49b20c8fdc44b7494492dbfa0e5, type: 3}
@@ -6902,7 +6910,7 @@ GameObject:
   - component: {fileID: 1506368763}
   - component: {fileID: 1506368762}
   m_Layer: 0
-  m_Name: ForgeHUD
+  m_Name: EventSystem
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6964,6 +6972,10 @@ PrefabInstance:
     - target: {fileID: 1769442827983967920, guid: 504ad3541e8c4e446ba8bdab28e7366a, type: 3}
       propertyPath: m_Center.y
       value: 2.563043
+      objectReference: {fileID: 0}
+    - target: {fileID: 6535488891304672207, guid: 504ad3541e8c4e446ba8bdab28e7366a, type: 3}
+      propertyPath: damage
+      value: 20
       objectReference: {fileID: 0}
     - target: {fileID: 6978005917475492152, guid: 504ad3541e8c4e446ba8bdab28e7366a, type: 3}
       propertyPath: m_LocalPosition.x
@@ -7084,7 +7096,7 @@ AudioSource:
   m_Volume: 1
   m_Pitch: 1
   Loop: 1
-  Mute: 1
+  Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
   Priority: 128
@@ -7608,6 +7620,10 @@ PrefabInstance:
     - target: {fileID: 1769442827983967920, guid: ab0db1cf40c18b643a0f168a41de73a3, type: 3}
       propertyPath: m_Center.z
       value: 0.3473506
+      objectReference: {fileID: 0}
+    - target: {fileID: 6535488891304672207, guid: ab0db1cf40c18b643a0f168a41de73a3, type: 3}
+      propertyPath: damage
+      value: 15
       objectReference: {fileID: 0}
     - target: {fileID: 6978005917475492152, guid: ab0db1cf40c18b643a0f168a41de73a3, type: 3}
       propertyPath: m_LocalPosition.x

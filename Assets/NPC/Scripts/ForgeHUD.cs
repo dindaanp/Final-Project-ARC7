@@ -39,14 +39,13 @@ public class ForgeHUD : MonoBehaviour
 
     private void OnEnable()
     {
-        // Reset style agar dibuat ulang dengan skin yang valid (hindari style basi / warna hitam di ronde 1)
+     
         styleText = null;
     }
 
     private void Update()
     {
-        // Kalau pakai New Input System saja, ganti dengan:
-        // UnityEngine.InputSystem.Keyboard.current.tabKey.wasPressedThisFrame
+       
         if (Input.GetKeyDown(toggleKey)) showHUD = !showHUD;
 
         // Refresh jumlah musuh 2x per detik saja
@@ -65,7 +64,7 @@ public class ForgeHUD : MonoBehaviour
     {
         if (!showHUD) return;
 
-        // GUI.skin hanya boleh diakses di OnGUI -> lazy init di sini
+        
         if (styleText == null)
         {
             styleText = new GUIStyle(GUI.skin.label);
@@ -75,7 +74,6 @@ public class ForgeHUD : MonoBehaviour
             styleText.normal.textColor = Color.white;
         }
 
-        // Pastikan warna dasar teks selalu putih walau ada script lain yang mengubah style/global GUI
         styleText.normal.textColor = Color.white;
         styleText.hover.textColor = Color.white;
         styleText.active.textColor = Color.white;
@@ -96,7 +94,7 @@ public class ForgeHUD : MonoBehaviour
 
         string hud = "";
         hud += "<color=#00FFFF><size=18>FORGE // DIAGNOSTIC OVERLAY</size></color>\n";
-        hud += "<color=#888888>--------------------------------------</color>\n\n"; // abu terang, bukan gelap
+        hud += "<color=#888888>--------------------------------------</color>\n\n"; 
 
         hud += "<b>[ DDA SYSTEM ]</b>\n";
         hud += $"Tier      : <color=#FFD700>{level.ToUpper()}</color>\n";
@@ -113,18 +111,20 @@ public class ForgeHUD : MonoBehaviour
         hud += "Behavior  : <color=#00FF00>Dynamic Adaptation</color>\n";
         hud += "Lance     : Stationary\n";
         hud += "Bastion   : Cover Seeker\n\n";
-        hud += $"<color=#888888>Press [{toggleKey}] to Hide</color>"; // abu terang, bukan gelap
+        hud += $"<color=#888888>Press [{toggleKey}] to Hide</color>"; 
 
-        // Hanya perbaiki tag warna yang gelap (#555555) agar tidak tampak hitam.
-        // Warna aksen lain (cyan, gold, hijau) TETAP dipertahankan.
+        
         hud = System.Text.RegularExpressions.Regex.Replace(
             hud, @"<color=#555555>", "<color=#888888>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         Vector2 size = styleText.CalcSize(new GUIContent(hud));
-        Rect rect = new Rect(20, 20, size.x + 40, size.y + 40);
+
+        
+        float panelY = 80f;
+        Rect rect = new Rect(20, panelY, size.x + 40, size.y + 40);
 
         GUI.DrawTexture(rect, bgTexture);
-        GUI.DrawTexture(new Rect(20, 20, 4, rect.height), lineTexture);
-        GUI.Label(new Rect(35, 30, size.x, size.y), hud, styleText);
+        GUI.DrawTexture(new Rect(20, panelY, 4, rect.height), lineTexture);
+        GUI.Label(new Rect(35, panelY + 10, size.x, size.y), hud, styleText);
     }
 }

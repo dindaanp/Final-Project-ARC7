@@ -24,7 +24,7 @@ namespace RobotArena.Enemy
      
         [Header("Sniper Settings")]
         [SerializeField] private bool stationarySniper = false;
-        [SerializeField] private SniperZone sniperZone; // Boleh dibiarkan kosong
+        [SerializeField] private SniperZone sniperZone; 
 
         [Header("Sniper FSM & Utility AI")]
         [SerializeField] private float sniperTrackingDuration = 4f;
@@ -39,7 +39,6 @@ namespace RobotArena.Enemy
 
         private float sniperStateTimer;
 
-        // --- VARIABEL UNTUK STRAFE SNIPER ---
         private Vector3 sniperStartPos;
         private float strafeTime = 0f;
         private bool isStrafingRight = true;
@@ -97,6 +96,9 @@ namespace RobotArena.Enemy
         private float baseCoverWeight;
         private float baseRetreatThreshold;
 
+        // Untuk menyimpan Max HP awal sebelum diubah DDA
+        private float baseMaxHP;
+
         private bool WasDamagedRecently => recentDamageTimer > 0f;
 
         private void Awake()
@@ -126,13 +128,15 @@ namespace RobotArena.Enemy
             baseCoverWeight = utilityWeights.coverWeight;
             baseRetreatThreshold = utilityWeights.retreatHPThreshold;
 
+            // Simpan Max HP awal
+            baseMaxHP = health.MaxHP;
+
             scorer = new UtilityScorer(utilityWeights);
             sniperScorer = new SniperUtilityScorer();
         }
 
         private void Start()
         {
-            // Simpan posisi awal untuk Sniper
             sniperStartPos = transform.position;
         }
 
@@ -158,6 +162,10 @@ namespace RobotArena.Enemy
                 Mathf.Lerp(0.7f, 1.3f, d),
                 Mathf.Lerp(0.5f, 1.75f, d)
             );
+
+            // HP SCALING BERDASARKAN DDA
+            float hpMultiplier = Mathf.Lerp(1.0f, 2.5f, d);
+            health.SetMaxHP(Mathf.RoundToInt(baseMaxHP * hpMultiplier));
         }
 
         private void OnEnable()
@@ -216,11 +224,9 @@ namespace RobotArena.Enemy
             if (newState == RobotState.Idle) patrol.Begin();
         }
 
-        // ================= SNIPER LOGIC (LANCE) =================
 
         private bool SniperCanSeeTarget()
         {
-            // FIX: Tidak pakai sniperZone, cukup lihat pemain dan jarak <= 22 meter
             return perception.CanSeePlayer && 
                    perception.PlayerTransform != null &&
                    Vector3.Distance(transform.position, perception.PlayerTransform.position) <= 22f;
@@ -228,7 +234,6 @@ namespace RobotArena.Enemy
 
         private bool SniperRemembersTarget()
         {
-            // FIX: Tidak pakai sniperZone, cukup ingat posisi terakhir
             return perception.HasMemoryOfPlayer && 
                    perception.TimeSinceLastSeen <= sniperTrackingDuration;
         }
@@ -276,7 +281,6 @@ namespace RobotArena.Enemy
             }
             agent.updateRotation = false;
 
-            // --- FITUR: LANCE BERGERAK KANAN-KIRI ---
             if (CurrentSniperState == SniperState.Idle || CurrentSniperState == SniperState.Alert || CurrentSniperState == SniperState.Tracking)
             {
                 strafeTime += Time.deltaTime;
@@ -291,7 +295,6 @@ namespace RobotArena.Enemy
                 
                 transform.position = Vector3.MoveTowards(transform.position, targetPos, Time.deltaTime * 1.5f);
             }
-            // ---------------------------------------------
 
             bool visible = SniperCanSeeTarget();
             bool remembered = SniperRemembersTarget();
@@ -336,7 +339,6 @@ namespace RobotArena.Enemy
             }
         }
 
-        // ================= COMBAT LOGIC (HOUND & BASTION) =================
 
         private void HandleIdle()
         {

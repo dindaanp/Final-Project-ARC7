@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace RobotArena
 {
-    // Pasang di Player DAN setiap NPC. Dinda bisa pakai Heal() untuk Support Bot.
     public class HealthSystem : MonoBehaviour, IDamageable
     {
         [Header("Health Settings")]
@@ -28,7 +27,6 @@ namespace RobotArena
         }
         public Team Team => team;
 
-        // (currentHP, maxHP) - dipakai health bar UI
         public event Action<int, int> OnHealthChanged;
         public event Action OnDamaged;
         public event Action OnDeath;
@@ -40,7 +38,6 @@ namespace RobotArena
 
         private void Start()
         {
-            // Supaya UI langsung menampilkan HP penuh saat game mulai.
             OnHealthChanged?.Invoke(CurrentHP, maxHP);
         }
 
@@ -71,6 +68,14 @@ namespace RobotArena
         {
             IsDead = false;
             CurrentHP = maxHP;
+            OnHealthChanged?.Invoke(CurrentHP, maxHP);
+        }
+
+        // DDA: Ubah Max HP
+        public void SetMaxHP(int newMaxHP)
+        {
+            maxHP = Mathf.Max(1, newMaxHP);
+            CurrentHP = Mathf.Min(CurrentHP, maxHP);
             OnHealthChanged?.Invoke(CurrentHP, maxHP);
         }
     }
