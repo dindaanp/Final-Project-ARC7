@@ -74,8 +74,16 @@ namespace RobotArena
         // DDA: Ubah Max HP
         public void SetMaxHP(int newMaxHP)
         {
+            int oldMax = maxHP;
             maxHP = Mathf.Max(1, newMaxHP);
-            CurrentHP = Mathf.Min(CurrentHP, maxHP);
+
+            // Jika maxHP naik, tambahkan selisihnya ke CurrentHP agar HP ikut naik
+            if (maxHP > oldMax && !IsDead)
+            {
+                CurrentHP += (maxHP - oldMax);
+            }
+
+            CurrentHP = Mathf.Clamp(CurrentHP, 0, maxHP);
             OnHealthChanged?.Invoke(CurrentHP, maxHP);
         }
     }

@@ -159,7 +159,7 @@ namespace RobotArena.Enemy
             if (strafeWhenHard) utilityWeights.keepMovingWhileAttacking = d > 0.6f;
 
             perception.ApplyDifficulty(
-                Mathf.Lerp(0.7f, 1.3f, d),
+                Mathf.Lerp(1.0f, 1.8f, d),
                 Mathf.Lerp(0.5f, 1.75f, d)
             );
 

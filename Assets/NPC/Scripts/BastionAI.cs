@@ -39,6 +39,7 @@ namespace RobotArena.Enemy
         private RobotPerception perception;
         private HealthSystem health;
         private CoverPointManager coverManager;
+        private AudioSource audioSource; // <-- tambahan untuk efek suara gun
 
         private Transform playerTarget;
         private Vector3 lastKnownPlayerPos;
@@ -58,6 +59,7 @@ namespace RobotArena.Enemy
             perception = GetComponent<RobotPerception>();
             health = GetComponent<HealthSystem>();
             coverManager = FindAnyObjectByType<CoverPointManager>();
+            audioSource = GetComponent<AudioSource>(); // <-- ambil AudioSource
 
             baseMaxHP = health.MaxHP;
         }
@@ -90,7 +92,7 @@ namespace RobotArena.Enemy
             coverWeight = Mathf.Lerp(1.4f, 0.8f, difficulty);
 
             if (perception != null)
-                perception.ApplyDifficulty(Mathf.Lerp(0.7f, 1.3f, difficulty), 1f);
+                perception.ApplyDifficulty(Mathf.Lerp(1.0f, 1.8f, difficulty), 1f);
 
             // HP SCALING: 0.8x (Easy) sampai 1.5x (Hard)
             float hpMultiplier = Mathf.Lerp(1.0f, 2.5f, difficulty);
@@ -197,6 +199,9 @@ namespace RobotArena.Enemy
             if (Time.time < nextBurstShotTime) return;
             if (projectilePrefab == null || firePoint == null) return;
             if (currentState == State.Dead) return;
+
+            // Putar efek suara gun (sama seperti RobotFSM)
+            if (audioSource != null && audioSource.clip != null) audioSource.Play();
 
             Vector3 dir = (playerTarget.position - firePoint.position).normalized;
             GameObject proj = Instantiate(projectilePrefab, firePoint.position, Quaternion.LookRotation(dir));
