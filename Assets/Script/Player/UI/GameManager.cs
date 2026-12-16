@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using RobotArena.Enemy;
+using RobotArena.ML;
 
 namespace RobotArena
 {
@@ -148,7 +150,13 @@ namespace RobotArena
             if (IsGameOver)
                 yield break;
 
+            // GENETIC ALGORITHM: bagikan DNA ke robot aktif (sesudah PCG)
+            GeneticAlgorithm.BeginRound(
+                FindObjectsByType<RobotFSM>(FindObjectsInactive.Exclude)
+            );
+
             // Terapkan kembali AI setelah inisialisasi NPC
+            // (DDA + DNA dari GA digabung di RobotFSM.ApplyDifficulty)
             DDAManager.Instance.ApplyDifficultyToAllNPCs();
 
             // 3. Mulai merekam performa player
@@ -283,6 +291,13 @@ namespace RobotArena
             IsGameOver = true;
             LastRoundWon = win;
 
+            // GENETIC ALGORITHM: hitung fitness tiap robot lalu evolusi
+            // untuk menghasilkan populasi ronde berikutnya.
+            GeneticAlgorithm.EndRound(
+                win,
+                player != null ? player.MaxHP : 100f
+            );
+
             // Ambil performa aktual player
             if (PerformanceTracker.Instance != null &&
                 PerformanceTracker.Instance.IsTracking &&
@@ -403,6 +418,7 @@ namespace RobotArena
                 return;
 
             ResetSessionState();
+            GeneticAlgorithm.Reset();
 
             ReloadScene();
         }

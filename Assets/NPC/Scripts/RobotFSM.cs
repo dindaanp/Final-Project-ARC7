@@ -3,6 +3,7 @@ using UnityEngine.AI;
 using RobotArena; 
 using RobotArena.Environment;
 using RobotArena.DebugTools;
+using RobotArena.ML;
 
 namespace RobotArena.Enemy
 {
@@ -99,6 +100,18 @@ namespace RobotArena.Enemy
         // Untuk menyimpan Max HP awal sebelum diubah DDA
         private float baseMaxHP;
 
+        // ===== GENETIC ALGORITHM =====
+        // DNA robot ini (diisi GeneticAlgorithm.BeginRound). null = tanpa GA.
+        private RobotGenome genome;
+        public RobotGenome Genome => genome;
+
+        // Tipe robot untuk GA: setiap tipe punya populasi DNA sendiri,
+        // karena gen yang berguna untuk Attacker belum tentu berguna untuk Sniper.
+        public string GARole { get; private set; } = "Robot";
+        private int baseDamage;
+        private float baseIdealDistance;
+        private float baseSpeed;
+
         private bool WasDamagedRecently => recentDamageTimer > 0f;
 
         private void Awake()
@@ -120,6 +133,7 @@ namespace RobotArena.Enemy
                 return;
             }
 
+            GARole = stationarySniper ? "Sniper" : utilityWeights.name.Replace("_Weights", "");
             utilityWeights = Instantiate(utilityWeights);
 
             baseWeaponCooldown = weaponCooldown;
@@ -130,6 +144,11 @@ namespace RobotArena.Enemy
 
             // Simpan Max HP awal
             baseMaxHP = health.MaxHP;
+
+            // Nilai dasar untuk GA
+            baseDamage = damage;
+            baseIdealDistance = utilityWeights.idealCombatDistance;
+            baseSpeed = agent.speed;
 
             scorer = new UtilityScorer(utilityWeights);
             sniperScorer = new SniperUtilityScorer();
@@ -165,7 +184,41 @@ namespace RobotArena.Enemy
 
             // HP SCALING BERDASARKAN DDA
             float hpMultiplier = Mathf.Lerp(1.0f, 2.5f, d);
+
+            // ===== GENETIC ALGORITHM: DNA dikalikan di atas hasil DDA =====
+            damage = baseDamage;
+            utilityWeights.idealCombatDistance = baseIdealDistance;
+            if (agent != null) agent.speed = baseSpeed;
+
+            if (genome != null)
+            {
+                weaponCooldown *= genome.CooldownMul;
+                damage = Mathf.Max(1, Mathf.RoundToInt(baseDamage * genome.DamageMul));
+
+                utilityWeights.attackWeight *= genome.AttackWeightMul;
+                utilityWeights.coverWeight  *= genome.CoverWeightMul;
+                utilityWeights.retreatHPThreshold = Mathf.Clamp(
+                    utilityWeights.retreatHPThreshold * genome.RetreatMul, 0.05f, 0.9f);
+
+                if (!utilityWeights.isMelee)
+                {
+                    utilityWeights.idealCombatDistance = Mathf.Min(
+                        baseIdealDistance * genome.DistanceMul,
+                        utilityWeights.attackRange * 0.9f);
+                }
+
+                if (agent != null) agent.speed = baseSpeed * genome.SpeedMul;
+                hpMultiplier *= genome.HPMul;
+            }
+
             health.SetMaxHP(Mathf.RoundToInt(baseMaxHP * hpMultiplier));
+        }
+
+        // Dipanggil GeneticAlgorithm saat ronde dimulai.
+        public void SetGenome(RobotGenome newGenome)
+        {
+            genome = newGenome;
+            ApplyDifficulty(CurrentDifficulty);
         }
 
         private void OnEnable()
@@ -487,6 +540,9 @@ namespace RobotArena.Enemy
                 if (target != null && !target.IsDead && target.Team != health.Team &&
                     d <= utilityWeights.meleeRange * 1.3f)
                 {
+                    // Catat DULU (sebelum TakeDamage), karena kematian Player langsung memicu EndGame/EndRound
+                    if (genome != null)
+                        genome.RecordDamage(Mathf.Min(damage, target.CurrentHP), target.CurrentHP <= damage);
                     target.TakeDamage(damage);
                 }
             }
@@ -526,7 +582,11 @@ namespace RobotArena.Enemy
             GameObject bullet = Instantiate(projectilePrefab, firePoint.position, Quaternion.LookRotation(direction));
 
             Projectile projectile = bullet.GetComponent<Projectile>();
-            if (projectile != null) projectile.Initialize(damage, health.Team);
+            if (projectile != null)
+            {
+                projectile.Initialize(damage, health.Team);
+                projectile.SetShooterGenome(genome);   // supaya damage tercatat untuk fitness GA
+            }
 
             weaponTimer = weaponCooldown;
             if (utilityWeights.hideAfterShooting) recentDamageTimer = recentDamageWindow;
@@ -577,6 +637,8 @@ namespace RobotArena.Enemy
 
         private void HandleDeath()
         {
+            if (genome != null) genome.RecordDeath(Time.time);
+
             if (stationarySniper) ChangeSniperState(SniperState.Dead);
                 
             ChangeState(RobotState.Dead);
@@ -623,13 +685,20 @@ namespace RobotArena.Enemy
                     $"Shoot:{sniperScores.shoot:F2} " +
                     $"Track:{sniperScores.track:F2} " +
                     $"Defend:{sniperScores.defensive:F2}\n" +
-                    $"HP:{health.CurrentHP}/{health.MaxHP} | Diff:{CurrentDifficulty:F2}";
+                    $"HP:{health.CurrentHP}/{health.MaxHP} | Diff:{CurrentDifficulty:F2}" +
+                    GenomeDebugLine();
             }
 
             var s = LastUtilityScores;
             return $"[{gameObject.name}] {StateLabel()} [{LastChosenAction}]\n" +
                    $"A:{s.attack:F2} D:{s.distance:F2} C:{s.cover:F2} R:{s.retreat:F2}\n" +
-                   $"HP:{health.CurrentHP}/{health.MaxHP} | Diff:{CurrentDifficulty:F2}";
+                   $"HP:{health.CurrentHP}/{health.MaxHP} | Diff:{CurrentDifficulty:F2}" +
+                   GenomeDebugLine();
+        }
+
+        private string GenomeDebugLine()
+        {
+            return genome == null ? "" : $"\nDNA[{genome.origin}] {genome.GenesToString()}";
         }
     }
 }

@@ -17,6 +17,14 @@ namespace RobotArena
         private float explosionRadius = 0f;
         private Color effectColor = Color.white;
 
+        // Genetic Algorithm: DNA robot penembak (null kalau penembaknya Player / tanpa GA)
+        private RobotArena.ML.RobotGenome shooterGenome;
+
+        public void SetShooterGenome(RobotArena.ML.RobotGenome genome)
+        {
+            shooterGenome = genome;
+        }
+
         // radius bersifat opsional, jadi pemanggilan lama Initialize(damage, team) tetap bisa dipakai.
         public void Initialize(int damageAmount, Team team, float radius = 0f)
         {
@@ -53,6 +61,12 @@ namespace RobotArena
             else if (target != null)
             {
                 if (ownerTeam == Team.Player && !target.IsDead) PerformanceTracker.RecordHit();
+
+                // Catat damage robot ke Player untuk fitness GA.
+                // Dicatat SEBELUM TakeDamage karena kematian Player langsung memicu EndGame.
+                if (shooterGenome != null && !target.IsDead && target.Team == Team.Player)
+                    shooterGenome.RecordDamage(Mathf.Min(damage, target.CurrentHP), target.CurrentHP <= damage);
+
                 target.TakeDamage(damage);
             }
 
